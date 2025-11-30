@@ -63,7 +63,18 @@ class DebrisConfig:
 
 # Wave Configuration
 class WaveConfig:
+    # Base progression
     STARTING_DEBRIS = 4
     DEBRIS_PER_WAVE = 2  # additional debris per wave
     WAVE_DELAY = 2.0  # seconds between waves
     MAX_WAVES = 20  # optional cap
+    MAX_DEBRIS_PER_WAVE = 30  # maximum debris in a single wave
+
+    # Speed scaling
+    SPEED_INCREASE_PER_WAVE = 0.08  # 8% speed increase per wave
+    MAX_SPEED_MULTIPLIER = 2.5  # cap at 2.5x base speed
+
+    # Special wave patterns
+    BELT_WAVES = [3, 6, 9, 12, 15, 18]  # Asteroid belt pattern (all from one edge)
+    CROSSFIRE_WAVES = [5, 10, 15]  # Crossfire pattern (opposite pairs)
+    BREATHER_WAVES = [7, 14]  # Easier waves with bonus points (tension release)
