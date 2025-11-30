@@ -4,6 +4,8 @@ Wave Manager - Handles wave progression and debris spawning
 import pygame
 import random
 from game.entities.debris import Debris, DebrisSize
+from game.systems.difficulty_profile import DifficultyProfile
+from game.systems.pattern_generator import PatternGenerator
 from config import WaveConfig, WindowConfig, DebrisConfig
 
 
@@ -16,9 +18,13 @@ class WaveManager:
         self.wave_delay = 0
         self.wave_active = False
 
+        # New difficulty systems
+        self.difficulty_profile = DifficultyProfile()
+        self.pattern_generator = PatternGenerator()
+
     def spawn_wave(self, wave_number):
         """
-        Spawn debris for a wave
+        Spawn debris for a wave using multi-dimensional difficulty
 
         Args:
             wave_number: int
@@ -28,57 +34,55 @@ class WaveManager:
         """
         debris_list = []
 
-        # Calculate number of debris for this wave
-        num_debris = WaveConfig.STARTING_DEBRIS + (wave_number - 1) * WaveConfig.DEBRIS_PER_WAVE
+        # Get difficulty profile for this wave
+        wave_profile = self.difficulty_profile.get_wave_profile(wave_number)
 
-        # Cap at reasonable number
-        num_debris = min(num_debris, 30)
+        # Get debris composition (list of sizes)
+        debris_sizes = wave_profile.get_debris_composition()
 
-        # Spawn debris at screen edges
-        for _ in range(num_debris):
-            debris = self._create_edge_debris()
+        # Get spawn pattern
+        spawn_pattern = self.pattern_generator.get_pattern(wave_number)
+
+        # Generate spawn positions and directions
+        spawn_data = spawn_pattern.generate_spawn_positions(len(debris_sizes))
+
+        # Create debris with varied sizes and speed multipliers
+        for size, (position, direction) in zip(debris_sizes, spawn_data):
+            debris = self._create_debris(size, position, direction, wave_profile.speed_multiplier)
             debris_list.append(debris)
 
         self.wave_active = True
         return debris_list
 
-    def _create_edge_debris(self):
+    def _create_debris(self, size, position, direction, speed_multiplier):
         """
-        Create debris at a random screen edge
+        Create debris with specified parameters
+
+        Args:
+            size: DebrisSize enum
+            position: pygame.math.Vector2
+            direction: pygame.math.Vector2 (normalized)
+            speed_multiplier: float
 
         Returns:
             Debris
         """
-        # Choose random edge: 0=top, 1=right, 2=bottom, 3=left
-        edge = random.randint(0, 3)
+        # Get base speed range for this size
+        if size == DebrisSize.LARGE:
+            speed_range = DebrisConfig.LARGE_SPEED_RANGE
+        elif size == DebrisSize.MEDIUM:
+            speed_range = DebrisConfig.MEDIUM_SPEED_RANGE
+        else:  # SMALL
+            speed_range = DebrisConfig.SMALL_SPEED_RANGE
 
-        if edge == 0:  # Top
-            x = random.uniform(0, WindowConfig.WIDTH)
-            y = -50
-        elif edge == 1:  # Right
-            x = WindowConfig.WIDTH + 50
-            y = random.uniform(0, WindowConfig.HEIGHT)
-        elif edge == 2:  # Bottom
-            x = random.uniform(0, WindowConfig.WIDTH)
-            y = WindowConfig.HEIGHT + 50
-        else:  # Left
-            x = -50
-            y = random.uniform(0, WindowConfig.HEIGHT)
+        # Apply speed multiplier to base speed
+        base_speed = random.uniform(*speed_range)
+        speed = base_speed * speed_multiplier
 
-        position = pygame.math.Vector2(x, y)
-
-        # Create with random velocity pointing generally inward
-        center = pygame.math.Vector2(WindowConfig.WIDTH / 2, WindowConfig.HEIGHT / 2)
-        direction = (center - position).normalize()
-
-        # Add some randomness to direction
-        angle_variation = random.uniform(-45, 45)
-        direction.rotate_ip(angle_variation)
-
-        speed = random.uniform(*DebrisConfig.LARGE_SPEED_RANGE)
+        # Create velocity
         velocity = direction * speed
 
-        return Debris(position, DebrisSize.LARGE, velocity)
+        return Debris(position, size, velocity)
 
     def update(self, dt, debris_list):
         """
